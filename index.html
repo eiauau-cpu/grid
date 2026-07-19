@@ -200,6 +200,7 @@ const INFO = {
   arrester: {tag:"雷対策", title:"避雷器", body:"雷が電線に落ちると、数十万Vのサージ(異常電圧)が走ります。避雷器は普段は電気を通さず、異常電圧のときだけ雷の電気を接地線経由で大地に逃がして、変圧器などの機器を守ります。", trivia:"<b>豆知識:</b>中身は酸化亜鉛素子。電圧が一定を超えた瞬間だけ急に電気を通す、半導体のような性質を利用しています。"},
   cutout: {tag:"保護", title:"高圧カットアウト", body:"変圧器の直前に付く白い箱形のスイッチ。中にヒューズが入っていて、変圧器が故障したり過大な電流が流れたりすると自動で切れ、事故を1台の変圧器だけで食い止めます。工事のときの開閉スイッチも兼ねています。", trivia:"<b>豆知識:</b>ヒューズが切れると表示が飛び出す構造になっていて、地上から双眼鏡で故障箇所を見つけられます。"},
   transformer: {tag:"6,600V→100/200V", title:"柱上変圧器(トランス)", body:"電柱の主役。バケツ形の缶の中に鉄心とコイルが入っていて、<b>6,600Vを100V/200Vに変換</b>します。しくみは電磁誘導:コイルの巻数の比だけ電圧が変わります。中は絶縁油で満たされ、冷却と絶縁を兼ねています。1台で数軒〜十数軒分をまかないます。", trivia:"<b>豆知識:</b>出力は「単相3線式」。3本の線の組み合わせで100Vと200Vの両方が取り出せます。100Vはコンセント、200VはIHやエアコンに。現場では「ポリバケツ」の愛称も。"},
+  switchgear: {tag:"6,600V", title:"高圧気中開閉器(区分開閉器)", body:"高圧線の途中に付く灰色の箱形スイッチ。<b>配電線を区間ごとに区切る「仕切り弁」</b>で、中では3本の高圧線を空気中で同時に入り切りします(「気中」の名の由来)。工事や事故のとき、この開閉器で問題の区間だけを切り離せるので、停電の範囲を最小限にできます。下の小さな制御箱は配電自動化システムの子局で、電力会社の制御所から遠隔で操作されます。", trivia:"<b>豆知識:</b>停電事故のとき、変電所側から開閉器を順番に入れ直して事故区間を自動で探し当てる「時限順送方式」という仕組みがあります。数分で事故区間以外が復旧するのはこのおかげ。工場やビルの引込口に付く同型の機器はPAS(柱上気中開閉器)と呼ばれ、電力会社と自家設備の責任分界点になります。"},
   lv_wire: {tag:"100/200V", title:"低圧配電線", body:"変圧器で下げられた100V/200Vの電気が流れる線。高圧線より一段低い位置に張られます。ここから各家庭に電気が分けられていきます。3本1組の「単相3線式」で、真ん中の中性線と上下の電圧線の組み合わせにより100Vと200Vを両方送れます。", trivia:"<b>豆知識:</b>「上ほど高電圧」が電柱の鉄則。上から6,600V→100/200V→通信線の順で、万一切れて垂れ下がったときの危険度も考慮された配置です。"},
   service_wire: {tag:"引込", title:"引込線", body:"電柱の低圧線から各家庭の軒先へ伸びる線。家の外壁の<b>電力量計(スマートメーター)</b>で使用量を測り、屋内の分電盤からコンセントへ届きます。発電所から続いてきた電気の旅のゴール地点です。", trivia:"<b>豆知識:</b>引込線の取付点の高さは道路上5m以上など、法律(電気設備技術基準)で細かく決まっています。"},
   meter: {tag:"計測", title:"電力量計(スマートメーター)", body:"家の外壁に付く使用電力の計測器。現在はほぼスマートメーター化され、30分ごとの使用量を無線で電力会社へ自動送信します。検針員さんが1軒ずつ回る風景は少なくなりました。", trivia:"<b>豆知識:</b>スマートメーターの通信には、電力線そのものに信号を乗せるPLCや920MHz帯無線などが使われています。"},
@@ -506,6 +507,43 @@ function buildPole(x, opts){
     g.add(gw);
   }
 
+  // 高圧気中開閉器(区分開閉器)
+  if(opts.sw){
+    const swBody = tag(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.6), M.trafo), 'switchgear');
+    swBody.position.set(0, 12.32, 0.62);
+    g.add(swBody);
+    // ブッシング6本(入り3・出3)
+    const swBushGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.26, 8);
+    for(const bx of [-0.38, 0, 0.38]){
+      for(const bz of [0.48, 0.78]){
+        const bu = tag(new THREE.Mesh(swBushGeo, M.insulator), 'switchgear', false);
+        bu.position.set(bx, 12.8, bz);
+        g.add(bu);
+      }
+    }
+    // ジャンパ線: 高圧線 → 開閉器 → 高圧線
+    HV_DZ.forEach((dz, i)=>{
+      const bx = [-0.38, 0, 0.38][i];
+      addPath(world, [
+        new THREE.Vector3(x - 0.9, HV_Y, POLE_Z + dz),
+        new THREE.Vector3(x + bx - 0.15, 13.15, POLE_Z + dz*0.6 + 0.3),
+        new THREE.Vector3(x + bx, 12.92, POLE_Z + 0.48),
+      ], 0.026, M.hvWire, 'switchgear');
+      addPath(world, [
+        new THREE.Vector3(x + bx, 12.92, POLE_Z + 0.78),
+        new THREE.Vector3(x + bx + 0.15, 13.2, POLE_Z + dz*0.6 + 0.55),
+        new THREE.Vector3(x + 0.9, HV_Y, POLE_Z + dz),
+      ], 0.026, M.hvWire, 'switchgear');
+    });
+    // 配電自動化の子局(制御箱)と制御線
+    const ctl = tag(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.28), M.steel), 'switchgear');
+    ctl.position.set(0, 8.6, -0.35);
+    g.add(ctl);
+    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.3, 6), M.steelDark);
+    conduit.position.set(0.1, 10.5, -0.28);
+    g.add(conduit);
+  }
+
   // 街路灯
   if(opts.light){
     const armL = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), M.steel), 'streetlight');
@@ -543,6 +581,7 @@ function buildPole(x, opts){
 const poles = POLE_XS.map((x,i)=>buildPole(x, {
   trafo: (i===0 || i===2),
   light: i===1,
+  sw: i===1,
   guy: i===3,
 }));
 </script>
@@ -800,6 +839,7 @@ const LABELS = [
   {p:[22, 6.3, 5.6],   t:'クロージャ', k:'closure', c:C_CYN},
   {p:[44, 14.1, 4.05], t:'がいし', k:'hv_insulator', c:C_GRY},
   {p:[49.5, 3.6, 6.7], t:'支線', k:'guy', c:C_GRY},
+  {p:[-12, 13.3, 7.2], t:'開閉器', k:'switchgear', c:C_ORG},
   {p:[-12, 8.9, 3.1],  t:'街路灯', k:'streetlight', c:C_GRY},
   {p:[-40, 3.2, 4.6],  t:'番号札', k:'plate', c:C_GRY},
 ];
