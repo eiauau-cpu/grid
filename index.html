@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>電柱のひみつ 3D図解 — 街の電気と通信インフラ</title>
+<style>
+  :root{
+    --panel-bg: rgba(18,24,38,.92);
+    --panel-border: rgba(255,255,255,.12);
+    --accent: #ffb347;
+    --text: #eef2f8;
+    --muted: #9fb0c8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1026;
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,system-ui,sans-serif;
+    color:var(--text);}
+  #app{position:fixed;inset:0;}
+  canvas{display:block;touch-action:none;}
+
+  /* ---------- header ---------- */
+  #hdr{position:fixed;top:0;left:0;right:0;z-index:20;pointer-events:none;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 30px;
+    background:linear-gradient(to bottom, rgba(5,8,18,.55), transparent);}
+  #hdr h1{font-size:17px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 6px rgba(0,0,0,.5);}
+  #hdr h1 small{font-weight:600;color:var(--accent);margin-right:6px;}
+  #hdr p{font-size:11px;color:#cdd8ea;margin-top:2px;text-shadow:0 1px 4px rgba(0,0,0,.5);}
+
+  /* ---------- top-right toggles ---------- */
+  #toggles{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:30;
+    display:flex;flex-direction:column;gap:8px;}
+  .tglBtn{pointer-events:auto;border:1px solid var(--panel-border);background:var(--panel-bg);
+    color:var(--text);font-size:11px;font-weight:600;border-radius:20px;padding:7px 12px;
+    cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;gap:6px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);transition:.15s;}
+  .tglBtn .dot{width:8px;height:8px;border-radius:50%;background:#5a6a85;transition:.15s;}
+  .tglBtn.on .dot{background:#4ade80;box-shadow:0 0 6px #4ade80;}
+  .tglBtn:active{transform:scale(.95);}
+
+  /* ---------- camera preset chips ---------- */
+  #chips{position:fixed;left:0;right:0;z-index:25;
+    bottom:calc(10px + env(safe-area-inset-bottom));
+    display:flex;gap:8px;overflow-x:auto;padding:8px 12px;scrollbar-width:none;}
+  #chips::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto;border:1px solid var(--panel-border);background:var(--panel-bg);
+    color:var(--text);font-size:12px;font-weight:600;border-radius:20px;padding:9px 14px;
+    cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 2px 10px rgba(0,0,0,.35);
+    display:flex;align-items:center;gap:6px;transition:.15s;}
+  .chip:active{transform:scale(.95);}
+  .chip.active{background:var(--accent);color:#1a1205;border-color:var(--accent);}
+  .chip .ico{font-size:13px;}
+
+  /* ---------- legend ---------- */
+  #legend{position:fixed;left:10px;z-index:20;bottom:calc(64px + env(safe-area-inset-bottom));
+    background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:12px;
+    padding:8px 11px;font-size:10.5px;backdrop-filter:blur(8px);line-height:1.9;color:#dbe4f2;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);}
+  #legend b{font-weight:700;}
+  .lg{display:flex;align-items:center;gap:7px;}
+  .lg i{width:16px;height:4px;border-radius:2px;display:inline-block;}
+
+  /* ---------- info panel ---------- */
+  #panel{position:fixed;z-index:40;background:var(--panel-bg);border:1px solid var(--panel-border);
+    backdrop-filter:blur(14px);box-shadow:0 8px 40px rgba(0,0,0,.55);
+    transition:transform .28s cubic-bezier(.3,1.2,.4,1), opacity .2s;
+    display:flex;flex-direction:column;}
+  /* mobile: bottom sheet */
+  @media (max-width:719px){
+    #panel{left:0;right:0;bottom:0;border-radius:18px 18px 0 0;max-height:52%;
+      transform:translateY(110%);padding-bottom:env(safe-area-inset-bottom);}
+    #panel.open{transform:translateY(0);}
+  }
+  /* desktop: right card */
+  @media (min-width:720px){
+    #panel{top:80px;right:16px;width:360px;border-radius:16px;max-height:calc(100% - 180px);
+      transform:translateX(120%);opacity:0;}
+    #panel.open{transform:translateX(0);opacity:1;}
+  }
+  #panelHead{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 6px;}
+  #pTag{flex:0 0 auto;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:12px;
+    background:var(--accent);color:#221503;margin-top:2px;white-space:nowrap;}
+  #pTitle{font-size:17px;font-weight:700;line-height:1.35;flex:1;}
+  #pClose{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:none;cursor:pointer;
+    background:rgba(255,255,255,.1);color:#cfd9e8;font-size:15px;line-height:1;}
+  #panelBody{overflow-y:auto;padding:6px 16px 16px;-webkit-overflow-scrolling:touch;}
+  #pBody{font-size:13px;line-height:1.85;color:#e4eaf4;}
+  #pTrivia{margin-top:12px;font-size:12.5px;line-height:1.8;color:#ffe1b3;
+    background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.25);
+    border-radius:10px;padding:10px 12px;}
+  #pTrivia b{color:var(--accent);}
+
+  /* ---------- 3D labels ---------- */
+  #labels{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden;}
+  .lbl{position:absolute;transform:translate(-50%,-120%);pointer-events:auto;cursor:pointer;
+    background:rgba(10,14,26,.78);border:1px solid rgba(255,255,255,.22);color:#fff;
+    font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:14px;white-space:nowrap;
+    backdrop-filter:blur(4px);box-shadow:0 2px 8px rgba(0,0,0,.4);
+    display:flex;align-items:center;gap:5px;transition:opacity .2s;}
+  .lbl::after{content:"";position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);
+    width:1px;height:5px;background:rgba(255,255,255,.5);}
+  .lbl i{width:7px;height:7px;border-radius:50%;flex:0 0 auto;}
+  .lbl.hid{opacity:0;pointer-events:none;}
+
+  /* ---------- intro overlay ---------- */
+  #intro{position:fixed;inset:0;z-index:100;background:rgba(6,9,20,.72);backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;padding:20px;transition:opacity .3s;}
+  #intro.hide{opacity:0;pointer-events:none;}
+  #introCard{background:linear-gradient(160deg,#1b2338,#111827);border:1px solid var(--panel-border);
+    border-radius:20px;max-width:430px;width:100%;padding:24px 22px;max-height:86vh;overflow-y:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,.6);}
+  #introCard h2{font-size:20px;margin-bottom:4px;}
+  #introCard h2 span{color:var(--accent);}
+  #introCard .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  .irow{display:flex;gap:11px;margin-bottom:13px;align-items:flex-start;}
+  .irow .ic{flex:0 0 34px;height:34px;border-radius:10px;display:flex;align-items:center;
+    justify-content:center;font-size:17px;background:rgba(255,255,255,.07);}
+  .irow div p{font-size:12.5px;line-height:1.7;color:#dde5f0;}
+  .irow div p b{color:#fff;}
+  #introCard .ops{font-size:11px;color:var(--muted);border-top:1px solid var(--panel-border);
+    padding-top:12px;margin-top:4px;line-height:1.8;}
+  #startBtn{width:100%;margin-top:14px;padding:13px;border:none;border-radius:13px;cursor:pointer;
+    background:var(--accent);color:#221503;font-size:15px;font-weight:700;letter-spacing:.05em;}
+  #startBtn:active{transform:scale(.98);}
+
+  #hint{position:fixed;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;
+    bottom:calc(112px + env(safe-area-inset-bottom));font-size:11px;color:#fff;
+    background:rgba(10,14,26,.6);padding:6px 14px;border-radius:16px;backdrop-filter:blur(4px);
+    opacity:0;transition:opacity .5s;}
+  #hint.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels"></div>
+
+<div id="hdr">
+  <h1><small>3D図解</small>電柱のひみつ</h1>
+  <p>いつもの風景を分解してみる — 電気と通信のインフラ教材</p>
+</div>
+
+<div id="toggles">
+  <button class="tglBtn on" id="tglLabel"><span class="dot"></span>ラベル</button>
+  <button class="tglBtn on" id="tglFlow"><span class="dot"></span>流れ</button>
+  <button class="tglBtn" id="tglNight"><span class="dot"></span>夜</button>
+</div>
+
+<div id="legend">
+  <div class="lg"><i style="background:#ff9f1c;box-shadow:0 0 5px #ff9f1c"></i>高圧 6,600V</div>
+  <div class="lg"><i style="background:#ffe066;box-shadow:0 0 5px #ffe066"></i>低圧 100/200V</div>
+  <div class="lg"><i style="background:#4dd6ff;box-shadow:0 0 5px #4dd6ff"></i>通信(光・CATV・電話)</div>
+</div>
+
+<div id="chips">
+  <button class="chip active" data-view="all"><span class="ico">🏙</span>全景</button>
+  <button class="chip" data-view="substation"><span class="ico">🏭</span>変電所</button>
+  <button class="chip" data-view="hv"><span class="ico">⚡</span>高圧線 6,600V</button>
+  <button class="chip" data-view="trafo"><span class="ico">🛢</span>柱上変圧器</button>
+  <button class="chip" data-view="lv"><span class="ico">🏠</span>低圧・引込線</button>
+  <button class="chip" data-view="comm"><span class="ico">📡</span>通信線</button>
+</div>
+
+<div id="hint">部品やラベルをタップすると解説が出ます</div>
+
+<div id="panel">
+  <div id="panelHead">
+    <span id="pTag"></span>
+    <div id="pTitle"></div>
+    <button id="pClose">✕</button>
+  </div>
+  <div id="panelBody">
+    <div id="pBody"></div>
+    <div id="pTrivia"></div>
+  </div>
+</div>
+
+<div id="intro">
+  <div id="introCard">
+    <h2>電柱のひみつ <span>3D図解</span></h2>
+    <div class="sub">見慣れた電柱は、じつは「3階建て」の精密インフラです</div>
+    <div class="irow"><div class="ic">⚡</div><div><p><b>一番上は 6,600V の高圧線。</b>危険な高電圧ほど、人から遠い高い場所に架けるルールになっています。</p></div></div>
+    <div class="irow"><div class="ic">🛢</div><div><p>バケツ型の<b>柱上変圧器</b>が 6,600V を家庭用の <b>100V / 200V</b> に変換。そのすぐ下の低圧線から各家庭へ引き込まれます。</p></div></div>
+    <div class="irow"><div class="ic">📡</div><div><p><b>一番下は通信の階。</b>光ファイバー・CATV・電話線が通り、黒い箱(クロージャ)で各家庭へ分岐します。</p></div></div>
+    <div class="irow"><div class="ic">✨</div><div><p>光る粒は流れの可視化。<b style="color:#ff9f1c">橙=6,600V</b>、<b style="color:#ffe066">黄=100/200V</b>、<b style="color:#4dd6ff">水色=通信データ</b>。部品をタップすると解説が読めます。</p></div></div>
+    <div class="ops">🖐 ドラッグ:回転 / ピンチ・ホイール:ズーム / 2本指・右ドラッグ:移動<br>下のボタンで「見どころ」へジャンプできます</div>
+    <button id="startBtn">見てみる</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* =====================================================
+   解説データ
+===================================================== */
+const INFO = {
+  hv_wire: {tag:"6,600V", title:"高圧配電線", body:"電柱の一番上を走る3本の電線。配電用変電所から送られてきた<b>三相交流6,600V</b>が流れています。電圧を高くして送るのは、同じ電力なら電流が小さくて済み、送電中の熱ロスが減るから。黒い絶縁被覆はありますが、6,600Vに耐える完全な絶縁ではないので、触れれば感電します。高所作業車の作業員が特殊なゴム手袋で作業するのはこのためです。", trivia:"<b>豆知識:</b>電線にとまった鳥が感電しないのは、1本の電線だけに触れていて電気の「出口」がないから。翼が2本の電線に同時に触れると感電します。"},
+  hv_insulator: {tag:"絶縁", title:"高圧がいし(碍子)", body:"電線と腕金の間にある白い磁器製の部品。電気をまったく通さない「絶縁体」で、6,600Vが電柱側へ漏れるのを防ぎます。ひだひだの傘形なのは、表面を伝う距離(沿面距離)を長くして、雨や汚れが付いても漏電しにくくするための工夫です。", trivia:"<b>豆知識:</b>がいしは磁器(セラミック)製。お茶碗と同じ焼き物の仲間ですが、数万Vにも耐える高性能品です。"},
+  crossarm: {tag:"構造", title:"腕金(うでがね)", body:"電柱から水平に伸びる亜鉛メッキ鋼の腕。がいしを介して電線を支えます。道路側に電線を張り出すことで、電線同士や建物との距離(離隔距離)を保っています。", trivia:"<b>豆知識:</b>腕金の形や向きで電線の張り方(直線・分岐・引き留め)が分かります。電柱ウォッチングの入門ポイント。"},
+  arrester: {tag:"雷対策", title:"避雷器", body:"雷が電線に落ちると、数十万Vのサージ(異常電圧)が走ります。避雷器は普段は電気を通さず、異常電圧のときだけ雷の電気を接地線経由で大地に逃がして、変圧器などの機器を守ります。", trivia:"<b>豆知識:</b>中身は酸化亜鉛素子。電圧が一定を超えた瞬間だけ急に電気を通す、半導体のような性質を利用しています。"},
+  cutout: {tag:"保護", title:"高圧カットアウト", body:"変圧器の直前に付く白い箱形のスイッチ。中にヒューズが入っていて、変圧器が故障したり過大な電流が流れたりすると自動で切れ、事故を1台の変圧器だけで食い止めます。工事のときの開閉スイッチも兼ねています。", trivia:"<b>豆知識:</b>ヒューズが切れると表示が飛び出す構造になっていて、地上から双眼鏡で故障箇所を見つけられます。"},
+  transformer: {tag:"6,600V→100/200V", title:"柱上変圧器(トランス)", body:"電柱の主役。バケツ形の缶の中に鉄心とコイルが入っていて、<b>6,600Vを100V/200Vに変換</b>します。しくみは電磁誘導:コイルの巻数の比だけ電圧が変わります。中は絶縁油で満たされ、冷却と絶縁を兼ねています。1台で数軒〜十数軒分をまかないます。", trivia:"<b>豆知識:</b>出力は「単相3線式」。3本の線の組み合わせで100Vと200Vの両方が取り出せます。100Vはコンセント、200VはIHやエアコンに。現場では「ポリバケツ」の愛称も。"},
+  lv_wire: {tag:"100/200V", title:"低圧配電線", body:"変圧器で下げられた100V/200Vの電気が流れる線。高圧線より一段低い位置に張られます。ここから各家庭に電気が分けられていきます。3本1組の「単相3線式」で、真ん中の中性線と上下の電圧線の組み合わせにより100Vと200Vを両方送れます。", trivia:"<b>豆知識:</b>「上ほど高電圧」が電柱の鉄則。上から6,600V→100/200V→通信線の順で、万一切れて垂れ下がったときの危険度も考慮された配置です。"},
+  service_wire: {tag:"引込", title:"引込線", body:"電柱の低圧線から各家庭の軒先へ伸びる線。家の外壁の<b>電力量計(スマートメーター)</b>で使用量を測り、屋内の分電盤からコンセントへ届きます。発電所から続いてきた電気の旅のゴール地点です。", trivia:"<b>豆知識:</b>引込線の取付点の高さは道路上5m以上など、法律(電気設備技術基準)で細かく決まっています。"},
+  meter: {tag:"計測", title:"電力量計(スマートメーター)", body:"家の外壁に付く使用電力の計測器。現在はほぼスマートメーター化され、30分ごとの使用量を無線で電力会社へ自動送信します。検針員さんが1軒ずつ回る風景は少なくなりました。", trivia:"<b>豆知識:</b>スマートメーターの通信には、電力線そのものに信号を乗せるPLCや920MHz帯無線などが使われています。"},
+  fiber: {tag:"通信", title:"光ファイバーケーブル", body:"通信の階の主役。髪の毛ほどのガラス繊維の中を<b>光の点滅</b>が毎秒数ギガビットで駆け抜けます。インターネット(FTTH)の大動脈。電気ではなく光なので、上を通る電力線の電磁ノイズの影響を受けません。", trivia:"<b>豆知識:</b>ところどころにあるループ状の「余長」は、工事や引込みのときに切らずに作業できるよう、わざと余らせてある部分です。"},
+  closure: {tag:"通信", title:"クロージャ", body:"光ケーブルの途中にぶら下がる黒い箱。中で光ファイバーを1本1本分岐・接続していて、ここから各家庭への引込み光ケーブルが出ていきます。いわば「光の分電盤」。雨水が入らない防水構造です。", trivia:"<b>豆知識:</b>光ファイバー同士の接続は「融着」といって、ガラスを電気放電で溶かしてつなぎます。接続損失はわずか0.1dB程度。"},
+  catv: {tag:"通信", title:"CATV(ケーブルテレビ)線", body:"同軸ケーブルまたは光でテレビ放送とインターネットを届ける線。途中に付く銀色の箱は増幅器(アンプ)で、長い距離で弱った信号を増幅しています。", trivia:"<b>豆知識:</b>電柱1本に電力会社・NTT・CATV会社など複数の事業者が同居。それぞれ「共架料」という場所代を電柱の持ち主に払っています。"},
+  phone: {tag:"通信", title:"電話線(メタルケーブル)", body:"銅線の束でできた昔ながらの電話回線。中に数十〜数百対の銅線が入っています。光化が進んで役割は減りつつありますが、固定電話やADSLの歴史を支えてきました。", trivia:"<b>豆知識:</b>通信線は「ちょう架線」という鋼のワイヤーに、らせん状のハンガーでぐるぐる巻きに吊るされています。ケーブル自身は張力を受け持たない仕組み。"},
+  pole: {tag:"構造", title:"電柱(コンクリート柱)", body:"鉄筋コンクリート製で中は空洞。よく使われるのは長さ14〜15m級で、<b>全長の約2割弱を地中に埋めて</b>自立させています。実は「電柱」には2種類あり、電力会社が建てた電力柱と、NTTが建てた電信柱、両方が使う共用柱があります。", trivia:"<b>豆知識:</b>日本の電柱は約3,600万本。適度にしなることで風や地震の力を逃がします。工場で遠心力を使って成形するため断面はきれいなドーナツ形。"},
+  step_bolt: {tag:"作業", title:"足場ボルト", body:"作業員が電柱に登るための足がかり。左右交互に付いています。よく見ると<b>地上から数mの高さまでは付いていません</b>。これは一般の人やこどもが登れないようにする安全対策(昇塔防止)です。", trivia:"<b>豆知識:</b>作業員は脱着式の足場ボルトや高所作業車を使って昇り降りします。"},
+  plate: {tag:"管理", title:"電柱番号札", body:"電柱1本1本に付いている「住所プレート」。線路名と番号で全国の電柱を一意に特定できます。停電や事故、電線のたるみを電力会社に連絡するとき、この番号を伝えると場所がすぐ特定されます。", trivia:"<b>豆知識:</b>電柱番号は警察への通報でも現在地の特定に使われます。山道などで自分の位置を伝える手段としても覚えておくと便利。"},
+  guy: {tag:"構造", title:"支線", body:"電線の張力で電柱が傾かないよう、反対側から引っ張って支えるワイヤー。電線が終わる末端の電柱や、曲がり角の電柱に付きます。地際の黄色いカバーは歩行者への注意喚起と保護のためです。", trivia:"<b>豆知識:</b>電線は強く張られていて、末端の電柱には常に片側へ倒そうとする力がかかっています。支線はその力とつり合いを取る「つっかい棒」ならぬ「つっかい綱」。"},
+  streetlight: {tag:"照明", title:"街路灯・防犯灯", body:"電柱に共架された照明。低圧線から電気をもらっています。現在はほぼLED化され、明るさセンサーで自動点灯します。", trivia:"<b>豆知識:</b>電柱を照明柱として共用することで、専用ポールを建てるコストと道路の場所を節約しています。"},
+  substation: {tag:"66,000V→6,600V", title:"配電用変電所", body:"街の電気の出発点。送電線で届いた<b>66,000Vを6,600Vに下げて</b>、配電線(電柱の高圧線)へ送り出します。電気の旅の全体はこう:発電所(数十万V)→超高圧変電所→一次変電所→<b>配電用変電所(6,600V)</b>→柱上変圧器(100/200V)→家庭。", trivia:"<b>豆知識:</b>高い電圧で送るほどロスが減るため、電気は「作るときに一気に昇圧→使う場所に近づくほど段階的に降圧」という旅をします。"},
+  tower: {tag:"66,000V", title:"送電線・鉄塔", body:"発電所側から変電所へ電気を運ぶ高電圧の線。ここでは66,000V。もっと上流の基幹送電線は27万5千V〜50万Vにもなります。電圧が高いほど、がいしの連結数が増え、鉄塔も高くなります。", trivia:"<b>豆知識:</b>鉄塔のがいしの枚数を数えると、だいたいの電圧が推定できます(1枚あたり約1〜2万V)。"},
+  house: {tag:"ゴール", title:"住宅", body:"電気の旅の終着点。引込線→電力量計→分電盤と進み、分電盤のブレーカーで各部屋の回路に分かれます。コンセントの100Vは、発電所を出たときは数十万Vだった電気です。", trivia:"<b>豆知識:</b>東日本は50Hz、西日本は60Hz。明治時代にドイツ製とアメリカ製の発電機を別々に輸入した名残が、いまも続いています。"},
+  comm_msgr: {tag:"通信", title:"ちょう架線とスパイラルハンガー", body:"通信ケーブルは自分では張力に耐えられないため、先に「ちょう架線」という鋼のワイヤーを張り、そこにらせん状のスパイラルハンガーでケーブルを吊るしています。", trivia:"<b>豆知識:</b>通信線がぐるぐる巻きに見えるのはこのハンガーのせい。電力線との見分け方のポイントでもあります。"}
+};
+</script>
+<script>
+/* =====================================================
+   基本セットアップ
+===================================================== */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const DAY = {bg:0x9fd4f0, fog:0xb6ddf0, hemi:0.85, sun:0.95, amb:0.0};
+const NIGHT = {bg:0x0b1026, fog:0x0d1330, hemi:0.18, sun:0.06};
+scene.background = new THREE.Color(DAY.bg);
+scene.fog = new THREE.Fog(DAY.fog, 90, 300);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 600);
+
+const hemiLight = new THREE.HemisphereLight(0xdfeaff, 0x9a8f78, DAY.hemi);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xfff3dd, DAY.sun);
+sun.position.set(50, 80, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -110; sun.shadow.camera.right = 80;
+sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+sun.shadow.camera.far = 250;
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+/* =====================================================
+   マテリアル
+===================================================== */
+const M = {
+  concrete: new THREE.MeshLambertMaterial({color:0xc8c8c0}),
+  steel:    new THREE.MeshLambertMaterial({color:0x8b959d}),
+  steelDark:new THREE.MeshLambertMaterial({color:0x5d666e}),
+  insulator:new THREE.MeshLambertMaterial({color:0xf2f2ee}),
+  trafo:    new THREE.MeshLambertMaterial({color:0x9aa4a8}),
+  cutout:   new THREE.MeshLambertMaterial({color:0xe8e6da}),
+  hvWire:   new THREE.MeshLambertMaterial({color:0x14161a}),
+  lvWire:   new THREE.MeshLambertMaterial({color:0x23262c}),
+  fiber:    new THREE.MeshLambertMaterial({color:0x101418}),
+  catv:     new THREE.MeshLambertMaterial({color:0x1c2226}),
+  phone:    new THREE.MeshLambertMaterial({color:0x2a2d33}),
+  closure:  new THREE.MeshLambertMaterial({color:0x181a1e}),
+  guy:      new THREE.MeshLambertMaterial({color:0x777d84}),
+  guyCover: new THREE.MeshLambertMaterial({color:0xf2c937}),
+  road:     new THREE.MeshLambertMaterial({color:0x4a4d52}),
+  walk:     new THREE.MeshLambertMaterial({color:0x8f9296}),
+  grass:    new THREE.MeshLambertMaterial({color:0x7fa06a}),
+  white:    new THREE.MeshLambertMaterial({color:0xe8e8e8}),
+  plate:    new THREE.MeshLambertMaterial({color:0xf5f0d8}),
+};
+
+/* クリック対象と情報 */
+const clickables = [];
+function tag(mesh, key, shadow=true){
+  mesh.userData.key = key;
+  if(shadow){ mesh.castShadow = true; }
+  clickables.push(mesh);
+  return mesh;
+}
+
+/* 粒子アニメ用カーブ保管 */
+const flows = []; // {curve, len, color, count, speed, size}
+
+/* =====================================================
+   電線ヘルパー(たるみ付きカーブ+チューブ)
+===================================================== */
+function wireCurve(p1, p2, sag){
+  const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+  mid.y -= sag;
+  return new THREE.QuadraticBezierCurve3(p1.clone(), mid, p2.clone());
+}
+function addWire(parent, p1, p2, sag, radius, mat, key){
+  const curve = wireCurve(p1, p2, sag);
+  const geo = new THREE.TubeGeometry(curve, 24, radius, 5, false);
+  const mesh = new THREE.Mesh(geo, mat);
+  if(key) tag(mesh, key, false);
+  parent.add(mesh);
+  return curve;
+}
+function addPath(parent, pts, radius, mat, key){
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius, 5, false), mat);
+  if(key) tag(mesh, key, false);
+  parent.add(mesh);
+  return curve;
+}
+
+/* =====================================================
+   地面・道路
+===================================================== */
+const world = new THREE.Group();
+scene.add(world);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 200), M.grass);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+world.add(ground);
+
+const road = new THREE.Mesh(new THREE.PlaneGeometry(320, 7), M.road);
+road.rotation.x = -Math.PI/2; road.position.y = 0.02;
+road.receiveShadow = true;
+world.add(road);
+for(const zc of [5.0, -5.0]){
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(320, 3), M.walk);
+  w.rotation.x = -Math.PI/2; w.position.set(0, 0.015, zc);
+  w.receiveShadow = true;
+  world.add(w);
+}
+const dashGeo = new THREE.PlaneGeometry(2.4, 0.16);
+for(let x=-155; x<155; x+=6){
+  const d = new THREE.Mesh(dashGeo, M.white);
+  d.rotation.x = -Math.PI/2; d.position.set(x, 0.03, 0);
+  world.add(d);
+}
+
+/* =====================================================
+   住宅
+===================================================== */
+const winMats = [];
+function buildHouse(x, color){
+  const g = new THREE.Group();
+  const body = tag(new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 6),
+    new THREE.MeshLambertMaterial({color})), 'house');
+  body.position.y = 2.1;
+  g.add(body);
+  const roof = tag(new THREE.Mesh(new THREE.ConeGeometry(5.4, 2.1, 4),
+    new THREE.MeshLambertMaterial({color:0x6b5346})), 'house');
+  roof.position.y = 5.25; roof.rotation.y = Math.PI/4;
+  g.add(roof);
+  // 窓(夜に光る)
+  const wm = new THREE.MeshLambertMaterial({color:0x9fc4d8, emissive:0x000000});
+  winMats.push(wm);
+  for(const wx of [-1.9, 1.9]){
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), wm);
+    win.position.set(wx, 2.3, 3.02);
+    g.add(win);
+  }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.0),
+    new THREE.MeshLambertMaterial({color:0x54423a}));
+  door.position.set(0, 1.0, 3.02);
+  g.add(door);
+  // 電力量計(スマートメーター)
+  const meter = tag(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.22), M.steel), 'meter');
+  meter.position.set(2.9, 2.1, 3.06);
+  g.add(meter);
+  g.position.set(x, 0, -12);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+  world.add(g);
+  return g;
+}
+const houseXs = [-32, -6, 20, 40];
+const houseColors = [0xdcd6c8, 0xc9d4dc, 0xd8c9be, 0xcfd8c6];
+houseXs.forEach((x,i)=>buildHouse(x, houseColors[i]));
+
+/* =====================================================
+   電柱
+===================================================== */
+const POLE_Z = 5.2;
+const POLE_XS = [-40, -12, 16, 44];
+const HV_DZ = [-1.15, -0.35, 0.8];   // 高圧3線の腕金上のオフセット
+const HV_Y = 13.55;
+const LV_YS = [10.2, 9.85, 9.5];     // 低圧 単相3線(縦ラック)
+const LV_DZ = 0.5;
+const COMM = [
+  {y:6.1,  dz:0.35, mat:'fiber', key:'fiber'},
+  {y:5.55, dz:0.35, mat:'catv',  key:'catv'},
+  {y:5.0,  dz:0.35, mat:'phone', key:'phone'},
+];
+
+const trafoInfo = {};  // poleX -> {in:curve, out:curve}
+
+function buildPole(x, opts){
+  const g = new THREE.Group();
+  g.position.set(x, 0, POLE_Z);
+
+  // 柱本体(テーパー付きコンクリート柱)
+  const pole = tag(new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.24, 13.8, 12), M.concrete), 'pole');
+  pole.position.y = 6.9;
+  g.add(pole);
+
+  // 足場ボルト(下部3mには無い=昇塔防止)
+  const boltGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.42, 6);
+  for(let y=3.4, i=0; y<12.6; y+=0.5, i++){
+    const b = tag(new THREE.Mesh(boltGeo, M.steelDark), 'step_bolt', false);
+    b.rotation.z = Math.PI/2;
+    b.position.set(i%2===0 ? 0.28 : -0.28, y, 0);
+    g.add(b);
+  }
+
+  // 電柱番号札
+  const plate = tag(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.05), M.plate), 'plate', false);
+  plate.position.set(0, 2.7, -0.24);
+  g.add(plate);
+
+  // 高圧用 腕金+がいし
+  const arm = tag(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 3.0), M.steel), 'crossarm');
+  arm.position.set(0, 13.15, -0.15);
+  g.add(arm);
+  const insGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.34, 10);
+  const insTop = new THREE.SphereGeometry(0.09, 8, 6);
+  for(const dz of HV_DZ){
+    const ins = tag(new THREE.Mesh(insGeo, M.insulator), 'hv_insulator');
+    ins.position.set(0, 13.38, dz);
+    g.add(ins);
+    const cap = tag(new THREE.Mesh(insTop, M.insulator), 'hv_insulator', false);
+    cap.position.set(0, 13.56, dz);
+    g.add(cap);
+  }
+
+  // 避雷器
+  const arr = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8), M.insulator), 'arrester');
+  arr.position.set(0, 12.55, -0.42);
+  g.add(arr);
+
+  // 低圧ラック(縦配列)
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.12), M.steelDark);
+  rack.position.set(0, 9.85, LV_DZ*0.6);
+  g.add(rack);
+  const lvInsGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.16, 8);
+  for(const y of LV_YS){
+    const li = tag(new THREE.Mesh(lvInsGeo, M.insulator), 'hv_insulator', false);
+    li.rotation.x = Math.PI/2;
+    li.position.set(0, y, LV_DZ-0.1);
+    g.add(li);
+  }
+
+  // 通信線の支持金物
+  for(const c of COMM){
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.4), M.steelDark);
+    hook.position.set(0, c.y, c.dz*0.5);
+    g.add(hook);
+  }
+
+  // 柱上変圧器
+  if(opts.trafo){
+    const tr = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.7, 16), M.trafo), 'transformer');
+    tr.position.set(0, 11.3, 0.95);
+    g.add(tr);
+    const trTop = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.1, 16), M.trafo), 'transformer', false);
+    trTop.position.set(0, 12.2, 0.95);
+    g.add(trTop);
+    // ブッシング(上の白い端子)
+    for(const bx of [-0.2, 0.2]){
+      const bush = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 8), M.insulator), 'transformer', false);
+      bush.position.set(bx, 12.4, 0.95);
+      g.add(bush);
+    }
+    // ハンガー(取付金具)
+    const hang = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.8), M.steelDark);
+    hang.position.set(0, 12.0, 0.5);
+    g.add(hang);
+    // 高圧カットアウト
+    const co = tag(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.3), M.cutout), 'cutout');
+    co.position.set(0, 12.75, 0.35);
+    co.rotation.x = 0.35;
+    g.add(co);
+
+    // 引下げ線: 高圧線 → カットアウト → 変圧器 (ワールド座標で)
+    const inPts = [
+      new THREE.Vector3(x, HV_Y, POLE_Z + HV_DZ[2]),
+      new THREE.Vector3(x, 12.9, POLE_Z + 0.35),
+      new THREE.Vector3(x + 0.2, 12.55, POLE_Z + 0.95),
+      new THREE.Vector3(x + 0.2, 12.35, POLE_Z + 0.95),
+    ];
+    const inCurve = addPath(world, inPts, 0.028, M.hvWire, 'cutout');
+    // 変圧器 → 低圧線
+    const outPts = [
+      new THREE.Vector3(x - 0.2, 12.35, POLE_Z + 0.95),
+      new THREE.Vector3(x - 0.15, 11.2, POLE_Z + 0.75),
+      new THREE.Vector3(x - 0.1, 10.4, POLE_Z + 0.55),
+      new THREE.Vector3(x, LV_YS[1], POLE_Z + LV_DZ),
+    ];
+    const outCurve = addPath(world, outPts, 0.028, M.lvWire, 'lv_wire');
+    trafoInfo[x] = {inC:inCurve, outC:outCurve};
+    // 接地線(緑・柱に沿って地面へ)
+    const gw = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 12.4, 5),
+      new THREE.MeshLambertMaterial({color:0x2e6b3e}));
+    gw.position.set(-0.22, 6.2, 0.05);
+    g.add(gw);
+  }
+
+  // 街路灯
+  if(opts.light){
+    const armL = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), M.steel), 'streetlight');
+    armL.rotation.x = Math.PI/2 - 0.25;
+    armL.position.set(0, 7.9, -1.0);
+    g.add(armL);
+    const headMat = new THREE.MeshLambertMaterial({color:0xd8dde2, emissive:0x000000});
+    const head = tag(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.0), headMat), 'streetlight', false);
+    head.position.set(0, 8.15, -2.1);
+    g.add(head);
+    g.userData.lampMat = headMat;
+    const lamp = new THREE.PointLight(0xffd9a0, 0, 26, 2);
+    lamp.position.set(0, 7.9, -2.1);
+    g.add(lamp);
+    g.userData.lamp = lamp;
+  }
+
+  // 支線(末端の柱)
+  if(opts.guy){
+    const top = new THREE.Vector3(x, 12.6, POLE_Z);
+    const bot = new THREE.Vector3(x + 5.5, 0, POLE_Z + 1.5);
+    addWire(world, top, bot, -0.1, 0.035, M.guy, 'guy');
+    const dir = new THREE.Vector3().subVectors(top, bot).normalize();
+    const cover = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 8), M.guyCover), 'guy', false);
+    cover.position.copy(bot).addScaledVector(dir, 1.3);
+    cover.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+    world.add(cover);
+  }
+
+  g.traverse(o=>{ if(o.isMesh && o.userData.key !== undefined && o.castShadow === undefined) o.castShadow = true; });
+  world.add(g);
+  return g;
+}
+
+const poles = POLE_XS.map((x,i)=>buildPole(x, {
+  trafo: (i===0 || i===2),
+  light: i===1,
+  guy: i===3,
+}));
+</script>
+<script>
+/* =====================================================
+   電線スパン(電柱間)
+===================================================== */
+const hvCurves = [], lvCurves = [], commCurves = [], svcCurves = [];
+
+// 高圧線 6,600V (3線)
+for(let i=0;i<POLE_XS.length-1;i++){
+  for(const dz of HV_DZ){
+    const c = addWire(world,
+      new THREE.Vector3(POLE_XS[i],   HV_Y, POLE_Z+dz),
+      new THREE.Vector3(POLE_XS[i+1], HV_Y, POLE_Z+dz),
+      0.65, 0.032, M.hvWire, 'hv_wire');
+    hvCurves.push(c);
+  }
+}
+// 低圧線 100/200V (単相3線)
+for(let i=0;i<POLE_XS.length-1;i++){
+  for(const y of LV_YS){
+    const c = addWire(world,
+      new THREE.Vector3(POLE_XS[i],   y, POLE_Z+LV_DZ),
+      new THREE.Vector3(POLE_XS[i+1], y, POLE_Z+LV_DZ),
+      0.5, 0.028, M.lvWire, 'lv_wire');
+    lvCurves.push(c);
+  }
+}
+// 通信線(光・CATV・電話)
+for(let i=0;i<POLE_XS.length-1;i++){
+  for(const cm of COMM){
+    const c = addWire(world,
+      new THREE.Vector3(POLE_XS[i],   cm.y, POLE_Z+cm.dz),
+      new THREE.Vector3(POLE_XS[i+1], cm.y, POLE_Z+cm.dz),
+      0.55, cm.mat==='phone' ? 0.045 : 0.034, M[cm.mat], cm.key);
+    if(cm.key==='fiber') commCurves.push(c);
+  }
+}
+
+// クロージャ(光の分岐箱)
+const clo = tag(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.26, 0.26), M.closure), 'closure');
+clo.position.set(22, 5.75, POLE_Z+0.35);
+world.add(clo);
+// 光ケーブルの余長(ループ)
+const loop = tag(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 6, 20), M.fiber), 'fiber', false);
+loop.position.set(-4, 5.62, POLE_Z+0.35);
+loop.rotation.y = Math.PI/2;
+world.add(loop);
+// CATV増幅器
+const amp = tag(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.24), M.steel), 'catv');
+amp.position.set(-26, 5.28, POLE_Z+0.35);
+world.add(amp);
+
+/* =====================================================
+   引込線(電柱→各住宅) & 光引込
+===================================================== */
+const dropTargets = [ // [電柱x, 家の軒先x]
+  [POLE_XS[0], -29.5], [POLE_XS[1], -3.5], [POLE_XS[2], 21.5], [POLE_XS[3], 41.5]
+];
+dropTargets.forEach(([px, hx], i)=>{
+  const p1 = new THREE.Vector3(px, LV_YS[2], POLE_Z+LV_DZ);
+  const p2 = new THREE.Vector3(hx, 4.35, -8.8);
+  const c = addWire(world, p1, p2, 1.3, 0.03, M.lvWire, 'service_wire');
+  if(i===1 || i===2) svcCurves.push(c);
+  // メーターへの立下り
+  addPath(world, [p2.clone(), new THREE.Vector3(hx+1.3, 3.2, -8.9), new THREE.Vector3(hx+1.4, 2.5, -8.9)],
+    0.025, M.lvWire, 'meter');
+});
+// 光ファイバー引込(クロージャ→住宅)
+const fdropC = addWire(world,
+  new THREE.Vector3(22, 5.72, POLE_Z+0.35),
+  new THREE.Vector3(18.5, 4.1, -8.8),
+  1.0, 0.022, M.fiber, 'fiber');
+
+/* =====================================================
+   配電用変電所 (66,000V → 6,600V)
+===================================================== */
+const sub = new THREE.Group();
+sub.position.set(-64, 0, 17);
+// 敷地
+const pad = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 15), new THREE.MeshLambertMaterial({color:0xb0aea6}));
+pad.position.y = 0.06; pad.receiveShadow = true;
+sub.add(pad);
+// フェンス
+const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6);
+const railMat = M.steelDark;
+function fenceRun(x1,z1,x2,z2){
+  const len = Math.hypot(x2-x1, z2-z1);
+  const n = Math.round(len/2.2);
+  for(let i=0;i<=n;i++){
+    const p = new THREE.Mesh(postGeo, railMat);
+    p.position.set(x1+(x2-x1)*i/n, 1.1, z1+(z2-z1)*i/n);
+    sub.add(p);
+  }
+  for(const y of [0.7, 1.5, 2.1]){
+    const r = new THREE.Mesh(new THREE.BoxGeometry(Math.max(len,0.06), 0.05, 0.05), railMat);
+    r.position.set((x1+x2)/2, y, (z1+z2)/2);
+    r.rotation.y = Math.atan2(z1-z2, x2-x1);
+    sub.add(r);
+  }
+}
+fenceRun(-11,-7.5, 11,-7.5); fenceRun(-11,7.5, 11,7.5);
+fenceRun(-11,-7.5, -11,7.5); fenceRun(11,-7.5, 11,7.5);
+// 主変圧器×2
+for(const ox of [-4.5, 1.5]){
+  const t = tag(new THREE.Mesh(new THREE.BoxGeometry(4, 3, 2.6), M.trafo), 'substation');
+  t.position.set(ox, 1.6, 0);
+  sub.add(t);
+  for(let f=0; f<5; f++){
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 2.2), M.steel);
+    fin.position.set(ox-2.35, 1.5, 0); fin.translateX(-f*0.18);
+    sub.add(fin);
+  }
+  for(const bx of [-1.2, 0, 1.2]){
+    const bu = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.0, 8), M.insulator), 'substation', false);
+    bu.position.set(ox+bx, 3.6, 0);
+    sub.add(bu);
+  }
+}
+// 建屋
+const bld = tag(new THREE.Mesh(new THREE.BoxGeometry(5, 3.4, 4), new THREE.MeshLambertMaterial({color:0xd8d4ca})), 'substation');
+bld.position.set(7, 1.7, 3.5);
+sub.add(bld);
+// 引出し門型(6,600Vフィーダーの出口)
+for(const gz of [-6.5, -3.0]){
+  const col = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 12.5, 8), M.steel), 'substation');
+  col.position.set(9.5, 6.25, gz);
+  sub.add(col);
+}
+const beam = tag(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 3.8), M.steel), 'substation');
+beam.position.set(9.5, 12.3, -4.75);
+sub.add(beam);
+sub.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+world.add(sub);
+
+// フィーダー線: 門型 → 電柱1 (6,600Vのスタート)
+const gantryZs = [-6.3, -4.75, -3.2];
+const feederCurves = [];
+HV_DZ.forEach((dz, i)=>{
+  const c = addWire(world,
+    new THREE.Vector3(-64+9.5, 12.1, 17+gantryZs[i]),
+    new THREE.Vector3(POLE_XS[0], HV_Y, POLE_Z+dz),
+    0.7, 0.032, M.hvWire, 'hv_wire');
+  feederCurves.push(c);
+});
+// 変電所内: 変圧器→門型
+addPath(world, [new THREE.Vector3(-64+1.5, 4.2, 17), new THREE.Vector3(-64+7, 9.5, 17-3), new THREE.Vector3(-64+9.5, 12.0, 17-4.75)], 0.03, M.hvWire, 'substation');
+
+/* =====================================================
+   送電鉄塔 (66,000V)
+===================================================== */
+const tower = new THREE.Group();
+tower.position.set(-88, 0, 32);
+const legMat = M.steel;
+for(const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+  const leg = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 22, 6), legMat), 'tower');
+  leg.position.set(sx*1.35, 11, sz*1.35);
+  leg.rotation.z = -sx*0.045; leg.rotation.x = sz*0.045;
+  tower.add(leg);
+}
+for(let y=2.5; y<=20; y+=3.5){
+  const s = Math.max(2.7 - 0.095*y, 0.7);
+  const fr = new THREE.Group();
+  for(const [rx, rz, ry] of [[0,-s/2,0],[0,s/2,0],[-s/2,0,Math.PI/2],[s/2,0,Math.PI/2]]){
+    const bar = tag(new THREE.Mesh(new THREE.BoxGeometry(s, 0.09, 0.09), legMat), 'tower', false);
+    bar.position.set(rx, 0, rz); bar.rotation.y = ry;
+    fr.add(bar);
+  }
+  fr.position.y = y;
+  tower.add(fr);
+}
+for(const ay of [15.5, 19]){
+  const ta = tag(new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.22, 0.22), legMat), 'tower');
+  ta.position.y = ay;
+  tower.add(ta);
+}
+// 懸垂がいし連
+const towerWireAnchors = [];
+for(const [ax, ay] of [[-3.4, 19], [3.4, 19], [-3.4, 15.5], [3.4, 15.5]]){
+  const st = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 6), M.insulator), 'tower', false);
+  st.position.set(ax, ay-0.6, 0);
+  tower.add(st);
+  towerWireAnchors.push(new THREE.Vector3(-88+ax, ay-1.2, 32));
+}
+tower.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+world.add(tower);
+
+// 送電線: 鉄塔 → 変電所 / 鉄塔 → 彼方
+const towerCurves = [];
+towerWireAnchors.forEach((a, i)=>{
+  const end = new THREE.Vector3(-64 + (i%2===0?-4.5:1.5) + (i<2?-0.6:0.6), 4.0, 17);
+  towerCurves.push(addWire(world, a, end, 2.2, 0.04, M.hvWire, 'tower'));
+  addWire(world, a, new THREE.Vector3(a.x-50, a.y+6, a.z+28), 3.5, 0.04, M.hvWire, 'tower');
+});
+
+/* =====================================================
+   木(点景)
+===================================================== */
+const trunkGeo = new THREE.CylinderGeometry(0.15, 0.22, 2.2, 6);
+const crownGeo = new THREE.SphereGeometry(1.5, 8, 6);
+const trunkMat = new THREE.MeshLambertMaterial({color:0x6d5138});
+const crownMat = new THREE.MeshLambertMaterial({color:0x5c8a4e});
+for(const [tx, tz] of [[-46,-9],[8,-8.5],[32,-8.5],[52,-9],[-20,9],[4,9.5],[34,10],[56,9],[-46,10]]){
+  const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.set(tx,1.1,tz); tr.castShadow = true;
+  const cr = new THREE.Mesh(crownGeo, crownMat);
+  cr.position.set(tx, 2.9, tz); cr.scale.y = 1.15; cr.castShadow = true;
+  world.add(tr, cr);
+}
+
+/* =====================================================
+   粒子フロー(電気と通信データ)
+===================================================== */
+const pGroup = new THREE.Group();
+scene.add(pGroup);
+const particles = [];
+const sphGeoBig = new THREE.SphereGeometry(0.1, 6, 5);
+const sphGeoSml = new THREE.SphereGeometry(0.075, 6, 5);
+function addFlow(curve, colorHex, count, speed, dir=1, small=false){
+  const mat = new THREE.MeshBasicMaterial({color:colorHex});
+  for(let i=0;i<count;i++){
+    const m = new THREE.Mesh(small?sphGeoSml:sphGeoBig, mat);
+    pGroup.add(m);
+    particles.push({m, curve, off:i/count + Math.random()*0.15, speed, dir});
+  }
+}
+towerCurves.forEach(c=>addFlow(c, 0xff7a2a, 2, 0.22));
+feederCurves.forEach(c=>addFlow(c, 0xff9f1c, 2, 0.28));
+hvCurves.forEach(c=>addFlow(c, 0xff9f1c, 2, 0.3));
+Object.values(trafoInfo).forEach(t=>{
+  addFlow(t.inC, 0xff9f1c, 2, 0.55);
+  addFlow(t.outC, 0xffe066, 2, 0.55);
+});
+lvCurves.forEach((c,i)=>{ if(i%3!==0) addFlow(c, 0xffe066, 2, 0.3); });
+svcCurves.forEach(c=>addFlow(c, 0xffe066, 2, 0.4));
+commCurves.forEach(c=>{
+  addFlow(c, 0x4dd6ff, 2, 0.9, 1, true);
+  addFlow(c, 0x4dd6ff, 1, 0.75, -1, true);
+});
+addFlow(fdropC, 0x4dd6ff, 2, 0.8, 1, true);
+</script>
+<script>
+/* =====================================================
+   3Dラベル
+===================================================== */
+const C_ORG = '#ff9f1c', C_YEL = '#ffe066', C_CYN = '#4dd6ff', C_GRY = '#c3ccd8';
+const LABELS = [
+  {p:[-86, 24.5, 32],  t:'送電鉄塔 66,000V', k:'tower', c:C_ORG},
+  {p:[-64, 8.5, 14],   t:'配電用変電所', k:'substation', c:C_ORG},
+  {p:[2, 13.9, 4.05],  t:'高圧線 6,600V', k:'hv_wire', c:C_ORG},
+  {p:[16, 12.8, 6.3],  t:'柱上変圧器', k:'transformer', c:C_ORG},
+  {p:[30, 10.6, 5.7],  t:'低圧線 100/200V', k:'lv_wire', c:C_YEL},
+  {p:[22, 7.3, -1.2],  t:'引込線', k:'service_wire', c:C_YEL},
+  {p:[2, 6.5, 5.55],   t:'通信線(光・CATV・電話)', k:'fiber', c:C_CYN},
+  {p:[22, 6.3, 5.6],   t:'クロージャ', k:'closure', c:C_CYN},
+  {p:[44, 14.1, 4.05], t:'がいし', k:'hv_insulator', c:C_GRY},
+  {p:[49.5, 3.6, 6.7], t:'支線', k:'guy', c:C_GRY},
+  {p:[-12, 8.9, 3.1],  t:'街路灯', k:'streetlight', c:C_GRY},
+  {p:[-40, 3.2, 4.6],  t:'番号札', k:'plate', c:C_GRY},
+];
+const labelWrap = document.getElementById('labels');
+const labelObjs = LABELS.map(L=>{
+  const el = document.createElement('div');
+  el.className = 'lbl';
+  el.innerHTML = `<i style="background:${L.c}"></i>${L.t}`;
+  el.addEventListener('click', e=>{ e.stopPropagation(); openInfo(L.k); });
+  labelWrap.appendChild(el);
+  return {el, pos:new THREE.Vector3(...L.p)};
+});
+let labelsOn = true;
+
+/* =====================================================
+   カメラ操作(自作オービット)
+===================================================== */
+const target = new THREE.Vector3(0, 7, 0);
+let sphR = 48, sphPhi = 1.25, sphTheta = 0.55;
+function updateCam(){
+  camera.position.set(
+    target.x + sphR*Math.sin(sphPhi)*Math.sin(sphTheta),
+    target.y + sphR*Math.cos(sphPhi),
+    target.z + sphR*Math.sin(sphPhi)*Math.cos(sphTheta));
+  camera.lookAt(target);
+}
+function syncSph(){
+  const off = camera.position.clone().sub(target);
+  sphR = off.length();
+  sphPhi = Math.acos(THREE.MathUtils.clamp(off.y/sphR, -1, 1));
+  sphTheta = Math.atan2(off.x, off.z);
+}
+updateCam();
+
+let camAnim = null;
+function flyTo(pos, tgt, dur=1.5){
+  camAnim = {t0:performance.now(), dur:dur*1000,
+    fp:camera.position.clone(), tp:new THREE.Vector3(...pos),
+    ft:target.clone(), tt:new THREE.Vector3(...tgt)};
+}
+const dom = renderer.domElement;
+const pointers = new Map();
+let downPos = null, downTime = 0, moved = 0, pinchDist = 0;
+
+function rotate(dx, dy){
+  sphTheta -= dx*0.006;
+  sphPhi = THREE.MathUtils.clamp(sphPhi - dy*0.006, 0.08, 1.55);
+  updateCam();
+}
+function pan(dx, dy){
+  const dir = new THREE.Vector3().subVectors(target, camera.position).normalize();
+  const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+  const fwd = new THREE.Vector3().crossVectors(camera.up, right).normalize();
+  const k = sphR*0.0016;
+  target.addScaledVector(right, -dx*k).addScaledVector(fwd, dy*k);
+  target.x = THREE.MathUtils.clamp(target.x, -110, 80);
+  target.z = THREE.MathUtils.clamp(target.z, -50, 60);
+  updateCam();
+}
+function zoom(f){
+  sphR = THREE.MathUtils.clamp(sphR*f, 4, 170);
+  updateCam();
+}
+function userGrab(){
+  camAnim = null;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+}
+dom.addEventListener('pointerdown', e=>{
+  dom.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY, btn:e.button});
+  if(pointers.size===1){ downPos = {x:e.clientX, y:e.clientY}; downTime = performance.now(); moved = 0; }
+  if(pointers.size===2){
+    const ps = [...pointers.values()];
+    pinchDist = Math.hypot(ps[0].x-ps[1].x, ps[0].y-ps[1].y);
+  }
+});
+dom.addEventListener('pointermove', e=>{
+  if(!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  moved += Math.abs(dx) + Math.abs(dy);
+  if(moved > 4) userGrab();
+  if(pointers.size===1){
+    if(prev.btn===2 || e.shiftKey) pan(dx, dy); else rotate(dx, dy);
+  } else if(pointers.size===2){
+    pointers.set(e.pointerId, {x:e.clientX, y:e.clientY, btn:prev.btn});
+    const ps = [...pointers.values()];
+    const nd = Math.hypot(ps[0].x-ps[1].x, ps[0].y-ps[1].y);
+    if(pinchDist>0) zoom(pinchDist/nd);
+    pinchDist = nd;
+    pan(dx*0.55, dy*0.55);
+    return;
+  }
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY, btn:prev.btn});
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  pinchDist = 0;
+  if(downPos && moved < 8 && performance.now()-downTime < 600){
+    handleTap(e.clientX, e.clientY);
+  }
+  downPos = null;
+}
+dom.addEventListener('pointerup', endPointer);
+dom.addEventListener('pointercancel', e=>{ pointers.delete(e.pointerId); pinchDist=0; });
+dom.addEventListener('wheel', e=>{ e.preventDefault(); userGrab(); zoom(1 + e.deltaY*0.0012); }, {passive:false});
+dom.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* =====================================================
+   タップ→解説パネル
+===================================================== */
+const raycaster = new THREE.Raycaster();
+const panel = document.getElementById('panel');
+let hiMats = [];
+function clearHi(){
+  hiMats.forEach(({m, e})=>m.emissive.setHex(e));
+  hiMats = [];
+}
+function highlight(key){
+  clearHi();
+  const seen = new Set();
+  clickables.forEach(o=>{
+    if(o.userData.key===key && !seen.has(o.material)){
+      seen.add(o.material);
+      if(o.material.emissive){
+        hiMats.push({m:o.material, e:o.material.emissive.getHex()});
+        o.material.emissive.setHex(0x8a5a10);
+      }
+    }
+  });
+}
+function openInfo(key){
+  const d = INFO[key];
+  if(!d) return;
+  document.getElementById('pTag').textContent = d.tag;
+  document.getElementById('pTitle').textContent = d.title;
+  document.getElementById('pBody').innerHTML = d.body;
+  document.getElementById('pTrivia').innerHTML = d.trivia;
+  panel.classList.add('open');
+  highlight(key);
+}
+function closePanel(){
+  panel.classList.remove('open');
+  clearHi();
+}
+document.getElementById('pClose').addEventListener('click', closePanel);
+function handleTap(cx, cy){
+  const ndc = new THREE.Vector2(cx/window.innerWidth*2-1, -(cy/window.innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(clickables, false);
+  if(hits.length){ openInfo(hits[0].object.userData.key); }
+  else closePanel();
+}
+
+/* =====================================================
+   見どころプリセット
+===================================================== */
+const VIEWS = {
+  all:        {pos:[26, 15, 44],      tgt:[0, 7, 0]},
+  substation: {pos:[-42, 13, 46],    tgt:[-70, 7, 20]},
+  hv:         {pos:[23.5, 14.8, 13],  tgt:[15, 13.1, 5]},
+  trafo:      {pos:[20.5, 12.3, 11],  tgt:[16, 11.5, 5.9]},
+  lv:         {pos:[29, 10, 9],       tgt:[19, 7, -1]},
+  comm:       {pos:[13.5, 6.6, 12],   tgt:[6, 5.5, 5.2]},
+};
+document.querySelectorAll('.chip').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    const v = VIEWS[chip.dataset.view];
+    flyTo(v.pos, v.tgt);
+    closePanel();
+  });
+});
+
+/* =====================================================
+   トグル(ラベル / 流れ / 昼夜)
+===================================================== */
+const tglLabel = document.getElementById('tglLabel');
+const tglFlow = document.getElementById('tglFlow');
+const tglNight = document.getElementById('tglNight');
+tglLabel.addEventListener('click', ()=>{
+  labelsOn = !labelsOn;
+  tglLabel.classList.toggle('on', labelsOn);
+});
+tglFlow.addEventListener('click', ()=>{
+  pGroup.visible = !pGroup.visible;
+  tglFlow.classList.toggle('on', pGroup.visible);
+});
+let isNight = false;
+tglNight.addEventListener('click', ()=>{
+  isNight = !isNight;
+  tglNight.classList.toggle('on', isNight);
+  if(isNight){
+    scene.background.setHex(NIGHT.bg);
+    scene.fog.color.setHex(NIGHT.fog);
+    hemiLight.intensity = NIGHT.hemi;
+    sun.intensity = NIGHT.sun;
+    winMats.forEach(m=>m.emissive.setHex(0xcf8a30));
+  } else {
+    scene.background.setHex(DAY.bg);
+    scene.fog.color.setHex(DAY.fog);
+    hemiLight.intensity = DAY.hemi;
+    sun.intensity = DAY.sun;
+    winMats.forEach(m=>m.emissive.setHex(0x000000));
+  }
+  poles.forEach(p=>{
+    if(p.userData.lamp) p.userData.lamp.intensity = isNight ? 2.2 : 0;
+    if(p.userData.lampMat) p.userData.lampMat.emissive.setHex(isNight ? 0xffe2b0 : 0x000000);
+  });
+});
+
+/* =====================================================
+   イントロ
+===================================================== */
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('intro').classList.add('hide');
+  const hint = document.getElementById('hint');
+  hint.classList.add('show');
+  setTimeout(()=>hint.classList.remove('show'), 5000);
+});
+
+/* =====================================================
+   メインループ
+===================================================== */
+const clock = new THREE.Clock();
+const tmpV = new THREE.Vector3();
+function ease(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // カメラアニメ
+  if(camAnim){
+    const k = Math.min((performance.now()-camAnim.t0)/camAnim.dur, 1);
+    const e = ease(k);
+    camera.position.lerpVectors(camAnim.fp, camAnim.tp, e);
+    target.lerpVectors(camAnim.ft, camAnim.tt, e);
+    camera.lookAt(target);
+    if(k>=1){ camAnim = null; syncSph(); }
+  }
+
+  // 粒子
+  if(pGroup.visible){
+    for(const p of particles){
+      let u = (t*p.speed + p.off) % 1;
+      if(p.dir<0) u = 1-u;
+      p.curve.getPoint(u, tmpV);
+      p.m.position.copy(tmpV);
+    }
+  }
+
+  // ラベル
+  const w = window.innerWidth, h = window.innerHeight;
+  for(const L of labelObjs){
+    if(!labelsOn){ L.el.classList.add('hid'); continue; }
+    tmpV.copy(L.pos).project(camera);
+    const behind = tmpV.z > 1;
+    const dist = camera.position.distanceTo(L.pos);
+    if(behind || dist > 150 || tmpV.x<-1.1 || tmpV.x>1.1 || tmpV.y<-1.1 || tmpV.y>1.1){
+      L.el.classList.add('hid');
+    } else {
+      L.el.classList.remove('hid');
+      L.el.style.left = (tmpV.x*0.5+0.5)*w + 'px';
+      L.el.style.top = (-tmpV.y*0.5+0.5)*h + 'px';
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
